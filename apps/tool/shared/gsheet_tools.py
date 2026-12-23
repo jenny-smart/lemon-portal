@@ -1,37 +1,24 @@
-"""Sheets 相關工具（tool 系統，lemon-portal 版本）。"""
+"""tool 系統 Sheets 工具（lemon-portal 版本）。"""
 
 from __future__ import annotations
 
 import os
 
 import gspread
-import pandas as pd
 
 from lemon_shared.gsheet import build_client
 
 
-def get_service_account_json() -> str | dict:
-    raw = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
-    if not raw:
-        raise RuntimeError("缺少 GOOGLE_SERVICE_ACCOUNT_JSON")
-    return raw
+MASTER_SPREADSHEET_ID = os.getenv("MASTER_SPREADSHEET_ID", "1nNAXy6rvBnGR8ACnqKKzKNA4-UwZtZp47i806EPmR_8")
 
 
-def build_tool_gsheet_client() -> gspread.Client:
-    return build_client(get_service_account_json())
-
-
-def load_worksheet_as_df(spreadsheet_id: str, sheet_name: str) -> tuple[gspread.Worksheet, pd.DataFrame]:
-    client = build_tool_gsheet_client()
-    sh = client.open_by_key(spreadsheet_id)
-    ws = sh.worksheet(sheet_name)
-    values = ws.get_all_values()
-    if not values:
-        raise RuntimeError(f"工作表 {sheet_name} 沒有資料")
-    headers = values[0]
-    rows = values[1:]
-    df = pd.DataFrame(rows, columns=headers)
-    if df.columns.duplicated().any():
-        df = df.loc[:, ~df.columns.duplicated(keep="first")].copy()
-    df["__sheet_row__"] = range(2, len(df) + 2)
-    return ws, df
+def load_master_schedule() -> list[dict]:
+    """讀取主控表「排程設定」分頁。"""
+    client = build_client()
+    sh = client.open_by_key(MASTER_SPREADSHEET_ID)
+    try:
+        ws = sh.worksheet("排程設定")
+    except gspread.exceptions.WorksheetNotFound:
+        return []
+    rows = ws.get_all_records()
+    return rows

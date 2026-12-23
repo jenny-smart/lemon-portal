@@ -1,4 +1,4 @@
-"""tool 系統每日摘要排程骨架。"""
+"""tool 每日摘要（真實查詢主控表版）。"""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from apps.tool.shared.execution_log_tools import log_tool_execution
 from apps.tool.shared.calendar_tools import write_tool_schedule_result
+from apps.tool.shared.gsheet_tools import load_master_schedule
 
 TOOL_NAME = "每日摘要"
 TZ = ZoneInfo("Asia/Taipei")
@@ -16,7 +17,8 @@ TZ = ZoneInfo("Asia/Taipei")
 
 def run() -> int:
     try:
-        message = f"每日摘要執行完成（骨架） {datetime.now(TZ).strftime('%Y-%m-%d')}"
+        rows = load_master_schedule()
+        message = f"每日摘要：主控表共 {len(rows)} 筆排程設定 {datetime.now(TZ).strftime('%Y-%m-%d')}"
         print(f"✅ {message}")
         log_tool_execution("daily_digest", "成功", message)
         write_tool_schedule_result(TOOL_NAME, success=True, detail=message)

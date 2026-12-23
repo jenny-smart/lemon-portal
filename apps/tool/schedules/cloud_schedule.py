@@ -1,8 +1,4 @@
-"""tool 系統 Cloud Schedule Router 骨架（lemon-portal 版本）。
-
-原邏輯在 tool-system 的 scripts/cloud_schedule.py。
-此版本使用 lemon-portal 的 Log 與日曆。
-"""
+"""tool Cloud Schedule Router（真實查詢主控表版）。"""
 
 from __future__ import annotations
 
@@ -13,17 +9,26 @@ from zoneinfo import ZoneInfo
 
 from apps.tool.shared.execution_log_tools import log_tool_execution
 from apps.tool.shared.calendar_tools import write_tool_schedule_result
+from apps.tool.shared.gsheet_tools import load_master_schedule
 
 TOOL_NAME = "Cloud Schedule Router"
 TZ = ZoneInfo("Asia/Taipei")
 
 
 def run(timestamp: str | None = None, dry_run: bool = False) -> int:
-    """讀取主控表排程設定並派送（骨架）。"""
     now = datetime.now(TZ)
     ts = timestamp or str(int(now.timestamp()))
     try:
-        message = f"Cloud Schedule Router 執行（{ts}）完成（骨架）{' dry-run' if dry_run else ''}"
+        try:
+            rows = load_master_schedule()
+            count = len(rows)
+            message = f"Cloud Schedule Router（{ts}）讀到 {count} 筆排程設定"
+        except Exception as e:
+            message = f"Cloud Schedule Router（{ts}）讀主控表失敗：{e}"
+            log_tool_execution("cloud_schedule", "失敗", message)
+            write_tool_schedule_result(TOOL_NAME, success=False, detail=message)
+            return 1
+
         print(f"✅ {message}")
         log_tool_execution("cloud_schedule", "成功", message)
         if not dry_run:

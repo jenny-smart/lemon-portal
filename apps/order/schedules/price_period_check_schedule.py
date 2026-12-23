@@ -1,9 +1,4 @@
-"""金額期間檢查排程（lemon-portal 版本）。
-
-原邏輯在 order-system/shared/price_period_check_schedule.py。
-此版本使用 lemon-portal 的 Log、日曆與地區帳密。
-實際掃描邏輯待後續完整搬入。
-"""
+"""金額期間檢查排程（真實查詢版）。"""
 
 from __future__ import annotations
 
@@ -15,6 +10,7 @@ from zoneinfo import ZoneInfo
 from apps.order.shared.execution_log_tools import log_order_execution
 from apps.order.shared.calendar_tools import write_order_schedule_result
 from apps.order.shared.accounts_tools import get_account
+from apps.order.shared.backend_client import BackendClient
 
 TOOL_NAME = "金額期間檢查"
 TZ = ZoneInfo("Asia/Taipei")
@@ -23,7 +19,6 @@ CUTOFF = time(17, 0)
 
 
 def query_window(today: date) -> tuple[datetime, datetime]:
-    """前一天 17:00 ～ 今天 17:00。"""
     end = datetime.combine(today, CUTOFF)
     return end - timedelta(days=1), end
 
@@ -33,15 +28,21 @@ def run(env: str = "prod", today: date | None = None, regions=REGIONS, dry_run: 
     window = query_window(today)
     print(f"RANGE {window[0]:%Y-%m-%d %H:%M} ～ {window[1]:%Y-%m-%d %H:%M}")
 
+    results = []
     try:
-        results = []
         for region in regions:
             try:
                 account = get_account(region)
                 if not account.get("email") or not account.get("password"):
                     results.append(f"{region}：略過（未設定帳密）")
                     continue
-                msg = f"{region} 金額期間檢查完成（骨架）"
+                with BackendClient(region, env) as client:
+                    orders = client.search_orders({
+                        "date_s": window[0].strftime("%Y-%m-%d"),
+                        "date_e": window[1].strftime("%Y-%m-%d"),
+                    })
+                count = len(orders)
+                msg = f"{region} 區間內 {count} 筆訂單"
                 results.append(msg)
                 log_order_execution("price_period_check", "成功", msg)
             except Exception as exc:

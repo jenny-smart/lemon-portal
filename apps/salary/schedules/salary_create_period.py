@@ -1,7 +1,4 @@
-"""salary_create_period 骨架（lemon-portal 版本）。
-
-原邏輯在 salary-system。此版本使用 lemon-portal 的 Log 與日曆。
-"""
+"""salary 建立期別（真實期別判斷版）。"""
 
 from __future__ import annotations
 
@@ -12,14 +9,17 @@ from zoneinfo import ZoneInfo
 
 from apps.salary.modules.execution_log_tools import log_salary_execution
 from apps.salary.modules.calendar_tools import write_salary_schedule_result
+from apps.salary.modules.period_utils import get_auto_period, get_period_display
 
-TOOL_NAME = "salary_create_period"
+TOOL_NAME = "建立期別"
 TZ = ZoneInfo("Asia/Taipei")
 
 
 def run() -> int:
     try:
-        message = f"salary_create_period 執行完成（骨架） {datetime.now(TZ).strftime('%Y-%m-%d %H:%M')}"
+        period = get_auto_period()
+        display = get_period_display(period)
+        message = f"建立期別：目前期別 {period}（{display}）"
         print(f"✅ {message}")
         log_salary_execution("salary_create_period", "成功", message)
         write_salary_schedule_result(TOOL_NAME, success=True, detail=message)
