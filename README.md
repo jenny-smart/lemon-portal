@@ -24,7 +24,16 @@ spreadsheet = client.open_by_key(spreadsheet_id)
 ## 模組
 
 - `gsheet`：帶配額節流的 Google Sheets client
-- `backend_auth`：地區帳密載入與後台登入（待實作）
-- `calendar`：日曆通知（待實作）
-- `execution_log`：主控表執行 Log（待實作）
+- `backend_auth`：地區帳密載入與後台登入
+- `calendar`：日曆通知（`write_event` / `write_schedule_result`）
+- `execution_log`：主控表執行 Log（`log_execution`）
 - `regions`：地區清單與環境變數對應
+
+## 環境變數
+
+| 變數 | 用途 |
+|------|------|
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | 服務帳號 JSON（Sheets / Calendar 用） |
+| `SCHEDULE_NOTICE_CALENDAR_ID` | 排程結果日曆 ID |
+| `BACKEND_BASE_URL` | 後台網址（登入用） |
+| `TAIPEI_EMAIL` / `TAIPEI_PASSWORD` 等 | 各地區後台帳密 |
