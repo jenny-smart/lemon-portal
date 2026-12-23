@@ -1,9 +1,4 @@
-"""ATM 待付款清單同步（lemon-portal 版本）。
-
-原邏輯在 order-system/shared/atm_unpaid_schedule.py。
-此版本使用 lemon-portal 的執行 Log 與日曆工具。
-業務查詢與貼上邏輯待後續從原系統完整搬入。
-"""
+"""ATM 未付款排程（更新版：可嘗試真實後台查詢）。"""
 
 from __future__ import annotations
 
@@ -14,22 +9,38 @@ from zoneinfo import ZoneInfo
 
 from apps.order.shared.execution_log_tools import log_order_execution
 from apps.order.shared.calendar_tools import write_order_schedule_result
+from apps.order.shared.accounts_tools import get_account
+from apps.order.shared.backend_client import BackendClient
 
-TOOL_NAME = "ATM 待付款同步"
+TOOL_NAME = "ATM 未付款檢查"
 TZ = ZoneInfo("Asia/Taipei")
+REGIONS = ("台北", "台中")
 
 
-def run(env: str = "prod", today: str | None = None) -> int:
-    """執行 ATM 待付款同步。
-
-    TODO: 搬入原 memo_system.atm.run_scheduled_unpaid_sync 邏輯。
-    """
-    today = today or datetime.now(TZ).date().isoformat()
+def run(env: str = "prod", regions=REGIONS, dry_run: bool = False) -> int:
+    results = []
     try:
-        message = f"ATM 待付款同步（{today}）完成（骨架）"
-        print(f"✅ {message}")
-        log_order_execution("atm_unpaid", "成功", message)
-        write_order_schedule_result(TOOL_NAME, success=True, detail=message)
+        for region in regions:
+            try:
+                account = get_account(region)
+                if not account.get("email") or not account.get("password"):
+                    results.append(f"{region}：略過（未設定帳密）")
+                    continue
+                with BackendClient(region, env) as client:
+                    orders = client.search_orders({"payment_status": "pending"})
+                count = len(orders)
+                msg = f"{region} 查到 {count} 筆待付款"
+                results.append(msg)
+                log_order_execution("atm_unpaid", "成功", msg)
+            except Exception as exc:
+                msg = f"{region} 失敗：{exc}"
+                results.append(msg)
+                log_order_execution("atm_unpaid", "失敗", msg)
+
+        detail = "；".join(results)
+        print(f"✅ {detail}")
+        if not dry_run:
+            write_order_schedule_result(TOOL_NAME, success=True, detail=detail)
         return 0
     except Exception as exc:
         msg = str(exc)
@@ -39,12 +50,14 @@ def run(env: str = "prod", today: str | None = None) -> int:
         return 1
 
 
-def main(argv=None) -> int:
+def main():
     parser = argparse.ArgumentParser(description=TOOL_NAME)
-    parser.add_argument("--env", default="prod", choices=["prod", "dev"])
-    parser.add_argument("--date", default="", help="YYYY-MM-DD，空白＝今天")
-    args = parser.parse_args(argv)
-    return run(args.env, args.date.strip() or None)
+    parser.add_argument("--env", default="prod")
+    parser.add_argument("--regions", default=",".join(REGIONS))
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    regions = tuple(r.strip() for r in args.regions.split(",") if r.strip()) or REGIONS
+    return run(env=args.env, regions=regions, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":
