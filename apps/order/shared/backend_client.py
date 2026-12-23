@@ -1,7 +1,4 @@
-"""後台 session 與簡易查詢（lemon-portal 版本）。
-
-使用 lemon_shared.backend_auth 登入，提供基本訂單查詢。
-"""
+"""後台 client（更新版：支援 HTML 解析）。"""
 
 from __future__ import annotations
 
@@ -11,11 +8,10 @@ import requests
 
 from lemon_shared.backend_auth import get_authenticated_session
 from apps.order.shared.env_config import base_url
+from apps.order.shared.html_parser import parse_purchase_list_html
 
 
 class BackendClient:
-    """簡易後台 client。"""
-
     def __init__(self, region: str, env: str = "prod"):
         self.region = region
         self.env = env
@@ -33,10 +29,9 @@ class BackendClient:
             self.session = None
 
     def search_orders(self, params: dict[str, Any] | None = None) -> list[dict]:
-        """簡易訂單搜尋。回傳 JSON list（若後台回傳 HTML 則回空）。"""
         session = self.login()
         url = f"{self.base.rstrip('/')}/purchase"
-        resp = session.get(url, params=params or {}, timeout=60)
+        resp = session.get(url, params=params or {}, timeout=90)
         resp.raise_for_status()
         try:
             data = resp.json()
@@ -46,7 +41,7 @@ class BackendClient:
                 return data["data"] or []
         except Exception:
             pass
-        return []
+        return parse_purchase_list_html(resp.text)
 
     def __enter__(self):
         self.login()
@@ -54,9 +49,3 @@ class BackendClient:
 
     def __exit__(self, *args):
         self.close()
-
-
-def search_unpaid_orders(region: str, env: str = "prod", limit: int = 20) -> list[dict]:
-    """查詢待付款訂單（簡易版）。"""
-    with BackendClient(region, env) as client:
-        return client.search_orders({"status": "unpaid", "limit": limit})

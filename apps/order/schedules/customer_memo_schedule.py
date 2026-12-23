@@ -1,8 +1,4 @@
-"""客人備註非空白排程（lemon-portal 版本）。
-
-原邏輯在 order-system/shared/customer_memo_schedule.py。
-此版本使用 lemon-portal 的 Log、日曆與地區帳密。
-"""
+"""客人備註排程（更新版：使用 HTML 解析計數）。"""
 
 from __future__ import annotations
 
@@ -14,6 +10,8 @@ from zoneinfo import ZoneInfo
 from apps.order.shared.execution_log_tools import log_order_execution
 from apps.order.shared.calendar_tools import write_order_schedule_result
 from apps.order.shared.accounts_tools import get_account
+from apps.order.shared.backend_client import BackendClient
+from apps.order.shared.workday_utils import is_workday_simple
 
 TOOL_NAME = "客人備註非空白"
 TZ = ZoneInfo("Asia/Taipei")
@@ -22,22 +20,20 @@ REGIONS = ("台北", "台中")
 
 
 def previous_workday(day: date) -> date:
-    """簡易前一上班日（週一回週五；完整工作日曆待補）。"""
     prev = day - timedelta(days=1)
-    while prev.weekday() >= 5:
+    while not is_workday_simple(prev):
         prev -= timedelta(days=1)
     return prev
 
 
 def query_window(today: date) -> tuple[datetime, datetime]:
-    """前一上班日 08:00 ～ 今天 08:00。"""
     start_day = previous_workday(today)
     return datetime.combine(start_day, RUN_AT), datetime.combine(today, RUN_AT)
 
 
 def run(env: str = "prod", today: date | None = None, regions=REGIONS, dry_run: bool = False) -> int:
     today = today or datetime.now(TZ).date()
-    if today.weekday() >= 5:
+    if not is_workday_simple(today):
         msg = f"{today} 非上班日，略過"
         print(msg)
         log_order_execution("customer_memo_daily", "略過", msg)
@@ -46,15 +42,21 @@ def run(env: str = "prod", today: date | None = None, regions=REGIONS, dry_run: 
     window = query_window(today)
     print(f"RANGE {window[0]:%Y-%m-%d %H:%M} ～ {window[1]:%Y-%m-%d %H:%M}")
 
+    results = []
     try:
-        results = []
         for region in regions:
             try:
                 account = get_account(region)
                 if not account.get("email") or not account.get("password"):
                     results.append(f"{region}：略過（未設定帳密）")
                     continue
-                msg = f"{region} 客人備註查詢完成（骨架）"
+                with BackendClient(region, env) as client:
+                    orders = client.search_orders({
+                        "date_s": window[0].strftime("%Y-%m-%d"),
+                        "date_e": window[1].strftime("%Y-%m-%d"),
+                    })
+                count = len(orders)
+                msg = f"{region} 查到 {count} 筆訂單（區間內）"
                 results.append(msg)
                 log_order_execution("customer_memo_daily", "成功", msg)
             except Exception as exc:
