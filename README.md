@@ -5,7 +5,9 @@ Lemon Home 三系統（tool-system / order-system / salary-system）共用模組
 ## 目前狀態
 
 - `src/lemon_shared/`：共用基礎設施（gsheet 節流、執行 Log、日曆、地區帳密／後台登入骨架）
-- `apps/order/shared/`：order 系統核心工具（第一階段已搬入並改用 lemon_shared）
+- `apps/order/shared/`：order 系統核心工具
+- `apps/tool/shared/`：tool 系統核心工具
+- `apps/salary/modules/`：salary 系統核心工具
 
 ## 安裝
 
@@ -15,20 +17,12 @@ pip install -e .
 pip install git+https://github.com/jenny-smart/lemon-portal.git
 ```
 
-## 使用範例（order 核心）
+## 使用範例
 
 ```python
-from apps.order.shared.gsheet_tools import build_order_gsheet_client, load_worksheet_as_df
-from apps.order.shared.execution_log_tools import log_order_execution
-from apps.order.shared.calendar_tools import write_order_schedule_result
-from apps.order.shared.backend_tools import get_order_backend_session
-
-client = build_order_gsheet_client()
-ws, df = load_worksheet_as_df(spreadsheet_id, "工作表名稱")
-
-log_order_execution("atm_unpaid", "成功", "完成")
-write_order_schedule_result("atm_unpaid", success=True, detail="完成")
-session = get_order_backend_session("台北")
+from apps.order.shared.gsheet_tools import build_order_gsheet_client
+from apps.tool.shared.execution_log_tools import log_tool_execution
+from apps.salary.modules.calendar_tools import write_salary_schedule_result
 ```
 
 ## 環境變數
