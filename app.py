@@ -1,6 +1,6 @@
 """lemon-portal：tool-system 操作功能。
 
-選功能 → 直接操作（產生報表）
+依分類：日排程、月排程、外場排程、財務、服務
 """
 
 from __future__ import annotations
@@ -31,13 +31,12 @@ html, body, [class*="css"] { font-family: 'Noto Sans TC', sans-serif; }
 </style>
 """, unsafe_allow_html=True)
 
-FUNCTIONS = {
-    "排班統計表": "產生排班統計表",
-    "專員班表": "產生專員班表",
-    "專員個資": "產生專員個資",
-    "訂單資料": "產生訂單資料",
-    "業績報表": "產生業績報表",
-    "上下半月訂單": "產生上下半月訂單",
+CATEGORIES = {
+    "日排程": ["排班統計表", "專員班表", "訂單資料", "專員個資", "業績報表"],
+    "月排程": ["上下半月訂單", "退款報表", "預收報表", "儲值金結算", "儲值金預收"],
+    "外場排程": ["外場排程", "專員名冊", "專員調薪", "請款審核", "訓練費", "訓練簽到"],
+    "財務": ["固定費用", "固定費用郵件", "固定費用匯款", "營收對帳", "存提款報表"],
+    "服務": ["服務排程", "清潔異動檢查", "清潔異動掃描", "清潔異動回填"],
 }
 
 st.markdown("""
@@ -45,17 +44,19 @@ st.markdown("""
   <span style="font-size:26px">🍋</span>
   <div>
     <div class="header-title">Lemon Portal</div>
-    <div class="header-sub">tool-system 操作</div>
+    <div class="header-sub">tool-system</div>
   </div>
 </div>
 """, unsafe_allow_html=True)
 
-func = st.selectbox("選擇功能", list(FUNCTIONS.keys()))
+category = st.radio("分類", list(CATEGORIES.keys()), horizontal=True)
+
+funcs = CATEGORIES[category]
+func = st.selectbox("功能", funcs)
 
 st.markdown("---")
 
 st.markdown(f"### {func}")
-st.caption(FUNCTIONS[func])
 
 if func == "上下半月訂單":
     col1, col2 = st.columns(2)
@@ -63,12 +64,12 @@ if func == "上下半月訂單":
     half = col2.selectbox("半月", ["1", "2"])
     city = st.selectbox("地區", ["全部", "台北", "台中", "桃園", "新竹", "高雄"])
     if st.button("產生", type="primary"):
-        st.info("上下半月訂單邏輯搬入中")
+        st.info("邏輯搬入中")
 
-elif func == "業績報表":
-    if st.button("產生業績報表", type="primary"):
-        st.info("業績報表邏輯搬入中")
+elif func in ["排班統計表", "專員班表", "訂單資料", "專員個資", "業績報表"]:
+    if st.button(f"產生{func}", type="primary"):
+        st.info("邏輯搬入中")
 
 else:
-    if st.button(f"產生{func}", type="primary"):
-        st.info(f"{func}邏輯搬入中")
+    if st.button(f"執行{func}", type="primary"):
+        st.info("邏輯搬入中")
